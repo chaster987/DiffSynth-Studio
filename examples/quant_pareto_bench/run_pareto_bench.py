@@ -176,36 +176,81 @@ def _eval_config(
     img_dir = out_dir / "images" / label
     img_dir.mkdir(parents=True, exist_ok=True)
     generated: dict[str, Image.Image] = {}
-    latencies: list[float] = []
+    e2e_latencies: list[float] = []
+    dit_latencies: list[float] = []
+    te_latencies: list[float] = []
+    vae_latencies: list[float] = []
     psnrs: list[float] = []
     ssims: list[float] = []
+
+    stage_acc = {"dit": 0.0, "te": 0.0, "vae": 0.0}
+    orig_dit_fwd = pipe.dit.forward
+    orig_te_fwd = pipe.text_encoder.forward if pipe.text_encoder is not None else None
+    orig_vae_fwd = pipe.vae_decoder.forward if pipe.vae_decoder is not None else None
+
+    def _timed_wrap(fn, key: str):
+        def wrapped(*a, **kw):
+            _sync_device(device)
+            t0 = time.perf_counter()
+            out = fn(*a, **kw)
+            _sync_device(device)
+            stage_acc[key] += time.perf_counter() - t0
+            return out
+        return wrapped
 
     _ = pipe(prompt=prompts[0]["prompt"], seed=prompts[0]["seed"], height=height, width=width, num_inference_steps=steps, rand_device="cpu")
     _sync_device(device)
     _reset_peak_memory(device)
 
-    for item in prompts:
-        pid = item["id"]
-        _sync_device(device)
-        t0 = time.perf_counter()
-        image = pipe(prompt=item["prompt"], seed=item["seed"], height=height, width=width, num_inference_steps=steps, rand_device="cpu")
-        _sync_device(device)
-        dt = time.perf_counter() - t0
-        latencies.append(dt)
-        generated[pid] = image
-        image.save(img_dir / f"{pid}.png")
-        if golden_images is not None and pid in golden_images:
-            psnrs.append(_compute_psnr(image, golden_images[pid]))
-            ssims.append(_compute_ssim(image, golden_images[pid]))
+    pipe.dit.forward = _timed_wrap(orig_dit_fwd, "dit")
+    if orig_te_fwd is not None:
+        pipe.text_encoder.forward = _timed_wrap(orig_te_fwd, "te")
+    if orig_vae_fwd is not None:
+        pipe.vae_decoder.forward = _timed_wrap(orig_vae_fwd, "vae")
 
-    lat_sorted = sorted(latencies)
-    median_s = lat_sorted[len(lat_sorted) // 2]
-    p90_s = lat_sorted[min(len(lat_sorted) - 1, int(math.ceil(0.9 * len(lat_sorted))) - 1)]
+    try:
+        for item in prompts:
+            pid = item["id"]
+            stage_acc["dit"] = stage_acc["te"] = stage_acc["vae"] = 0.0
+            _sync_device(device)
+            t0 = time.perf_counter()
+            image = pipe(prompt=item["prompt"], seed=item["seed"], height=height, width=width, num_inference_steps=steps, rand_device="cpu")
+            _sync_device(device)
+            dt = time.perf_counter() - t0
+            e2e_latencies.append(dt)
+            dit_latencies.append(stage_acc["dit"])
+            te_latencies.append(stage_acc["te"])
+            vae_latencies.append(stage_acc["vae"])
+            generated[pid] = image
+            image.save(img_dir / f"{pid}.png")
+            if golden_images is not None and pid in golden_images:
+                psnrs.append(_compute_psnr(image, golden_images[pid]))
+                ssims.append(_compute_ssim(image, golden_images[pid]))
+    finally:
+        pipe.dit.forward = orig_dit_fwd
+        if orig_te_fwd is not None:
+            pipe.text_encoder.forward = orig_te_fwd
+        if orig_vae_fwd is not None:
+            pipe.vae_decoder.forward = orig_vae_fwd
+
+    def _med_p90(vals: list[float]) -> tuple[float, float]:
+        s = sorted(vals)
+        return s[len(s) // 2], s[min(len(s) - 1, int(math.ceil(0.9 * len(s))) - 1)]
+
+    median_s, p90_s = _med_p90(e2e_latencies)
+    dit_med, dit_p90 = _med_p90(dit_latencies)
+    te_med, _ = _med_p90(te_latencies)
+    vae_med, _ = _med_p90(vae_latencies)
     record = {
         "label": label,
         "median_s": round(median_s, 3),
         "p90_s": round(p90_s, 3),
-        "per_prompt_s": [round(x, 3) for x in latencies],
+        "dit_denoise_median_s": round(dit_med, 3),
+        "dit_denoise_p90_s": round(dit_p90, 3),
+        "text_encode_median_s": round(te_med, 3),
+        "vae_decode_median_s": round(vae_med, 3),
+        "per_prompt_s": [round(x, 3) for x in e2e_latencies],
+        "per_prompt_dit_s": [round(x, 3) for x in dit_latencies],
         "mean_psnr_db": round(float(np.mean(psnrs)), 3) if psnrs else None,
         "mean_ssim": round(float(np.mean(ssims)), 4) if ssims else None,
         "per_prompt_psnr_db": [round(x, 3) for x in psnrs],
@@ -298,7 +343,8 @@ def main() -> None:
         results.append(rec)
         print(
             f"[RESULT] {label:<24} | dit={meta.get('dit_gib', 0):.3f} GiB | "
-            f"median={rec['median_s']:.3f}s | PSNR={rec['mean_psnr_db']} dB | SSIM={rec['mean_ssim']}"
+            f"dit_s={rec['dit_denoise_median_s']:.2f}s | e2e={rec['median_s']:.2f}s | "
+            f"PSNR={rec['mean_psnr_db']} dB | SSIM={rec['mean_ssim']}"
         )
 
     _, max_lin = planner_act.storage_bounds(include_non_linear=False)

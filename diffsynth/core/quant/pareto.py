@@ -196,6 +196,7 @@ def solve_mckp_exact(
     budget_bytes: int,
     *,
     max_nodes: int = 200_000,
+    rel_tol: float = 0.0,
 ) -> AllocationResult:
     """Solve the Multi-Choice Knapsack Problem (MCKP) globally to exact integer optimality.
 
@@ -328,7 +329,8 @@ def solve_mckp_exact(
                 slack -= dc
 
     # If incumbent already matches LP lower bound within tolerance, done!
-    if best_err - lp_lb <= 1e-12:
+    stop_tol = max(1e-12, float(rel_tol) * max(abs(best_err), 1e-12))
+    if best_err - lp_lb <= stop_tol:
         return _pack_allocation_result(
             layers,
             pruned,
@@ -392,17 +394,17 @@ def solve_mckp_exact(
     cur_assign = [0] * n_layers
     nodes = 0
     truncated = False
-    eps = 1e-12
+    eps = max(1e-12, float(rel_tol) * max(abs(best_err), 1e-12))
 
     def dfs(pos: int, c_sum: int, e_sum: float, rc_sum: float) -> None:
-        nonlocal best_err, best_cost, best_choice, nodes, truncated
+        nonlocal best_err, best_cost, best_choice, nodes, truncated, eps
         if truncated:
             return
         if pos == n_layers:
-            if e_sum < best_err - eps or (abs(e_sum - best_err) <= eps and c_sum < best_cost):
+            if e_sum < best_err - 1e-12 or (abs(e_sum - best_err) <= 1e-12 and c_sum < best_cost):
                 best_err = e_sum
                 best_cost = c_sum
-                # Map cur_assign (indexed by pos) back to layer indices
+                eps = max(1e-12, float(rel_tol) * max(abs(best_err), 1e-12))
                 mapped = [0] * n_layers
                 for p, layer_i in enumerate(order):
                     mapped[layer_i] = cur_assign[p]
@@ -647,6 +649,11 @@ class ParetoQuantPlanner:
         compute_device: Optional[Union[str, torch.device]] = None,
         mode: str = "auto",
         error_metric: str = "rel_l2_sq",
+        structural_prior: bool = True,
+        sensitive_name_substrings: tuple[str, ...] = (
+            "adaln", "mod", "embed", "final", "norm_out", "proj_out", "time_",
+        ),
+        sensitive_weight: float = 4.0,
         verbose: bool = True,
     ) -> list[LayerProfile]:
         """Profile every targeted `nn.Linear` across all candidates, computing exact bytes & sensitivity.
@@ -708,6 +715,12 @@ class ParetoQuantPlanner:
                 w_ref = plain.weight.detach().to(torch.float32)
                 ref_norm_sq = float(torch.sum(w_ref * w_ref).item())
 
+            lower_name = name.lower()
+            layer_mult = (
+                float(sensitive_weight)
+                if (structural_prior and any(tok in lower_name for tok in sensitive_name_substrings))
+                else 1.0
+            )
             layer_opts: list[LayerOption] = []
             for spec in self.candidates:
                 if spec.is_fp:
@@ -718,9 +731,9 @@ class ParetoQuantPlanner:
                         err = 0.0
                     elif use_act:
                         y_cand = F.linear(x_dev.to(target_dt), fp_copy.weight, fp_copy.bias).to(torch.float32)
-                        err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric)
+                        err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric) * layer_mult
                     else:
-                        err = _compute_error(fp_copy.weight.to(torch.float32) - w_ref, ref_norm_sq, error_metric)
+                        err = _compute_error(fp_copy.weight.to(torch.float32) - w_ref, ref_norm_sq, error_metric) * layer_mult
                     layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b))
                     continue
 
@@ -729,12 +742,12 @@ class ParetoQuantPlanner:
                 tot_b, ten_b, hdr_b = estimate_safetensors_layer_bytes(name, q_mod, qcfg)
                 if use_act:
                     y_cand = q_mod(x_dev).to(torch.float32)
-                    err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric)
+                    err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric) * layer_mult
                 else:
                     restored = qcfg.backend.dequantize_to_linear(
                         q_mod, compute_dtype=torch.float32, compute_device=dev, model_device=dev
                     )
-                    err = _compute_error(restored.weight.detach() - w_ref, ref_norm_sq, error_metric)
+                    err = _compute_error(restored.weight.detach() - w_ref, ref_norm_sq, error_metric) * layer_mult
                     del restored
                 layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b))
                 del q_mod
@@ -778,6 +791,7 @@ class ParetoQuantPlanner:
         include_non_linear: bool = False,
         mode: str = "dynamic",
         max_nodes: int = 200_000,
+        rel_tol: float = 1e-4,
     ) -> tuple[Optional[Union[QuantizeConfig, MixedQuantizeConfig]], AllocationResult]:
         """Solve exact MCKP at the target budget and emit a standard DiffSynth-Studio quant config.
 
@@ -802,7 +816,7 @@ class ParetoQuantPlanner:
             raw_budget = int(budget_bytes)
 
         linear_budget = raw_budget - (self.fixed_non_linear_bytes if include_non_linear else 0)
-        result = solve_mckp_exact(self.layer_profiles, linear_budget, max_nodes=max_nodes)
+        result = solve_mckp_exact(self.layer_profiles, linear_budget, max_nodes=max_nodes, rel_tol=rel_tol)
         quant_config = self.build_quantize_config(result, mode=mode)
         return quant_config, result
 

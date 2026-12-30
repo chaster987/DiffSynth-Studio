@@ -225,9 +225,9 @@ def _pack_int4_signed(codes: torch.Tensor) -> torch.Tensor:
 def _unpack_int4_signed(packed: torch.Tensor, in_features: int) -> torch.Tensor:
     """Unpack `uint8 [N, ceil(K/2)]` back to signed `float32 [N, K]` in `[-8, 7]`."""
     n, half = packed.shape
-    out = torch.empty((n, half * 2), dtype=torch.int16, device=packed.device)
-    out[:, 0::2] = (packed & 0x0F).to(torch.int16) - 8
-    out[:, 1::2] = ((packed >> 4) & 0x0F).to(torch.int16) - 8
+    low = (packed & 0x0F).to(torch.int16) - 8
+    high = ((packed >> 4) & 0x0F).to(torch.int16) - 8
+    out = torch.stack((low, high), dim=-1).reshape(n, half * 2)
     return out[:, :in_features].to(torch.float32)
 
 
@@ -251,6 +251,19 @@ def _quantize_convrot_int4(
     return packed, scale
 
 
+def _dequantize_convrot_int4_rotated(
+    packed: torch.Tensor,
+    weight_scale: torch.Tensor,
+    in_features: int,
+    quant_group_size: int,
+    dtype: torch.dtype,
+) -> torch.Tensor:
+    """Unpack ConvRot INT4 codes directly in the rotated domain (skips weight inverse Hadamard)."""
+    codes = _unpack_int4_signed(packed, in_features)
+    scales_expanded = weight_scale.to(torch.float32).repeat_interleave(quant_group_size, dim=1)[:, :in_features]
+    return (codes * scales_expanded).to(dtype)
+
+
 def _dequantize_convrot_int4(
     packed: torch.Tensor,
     weight_scale: torch.Tensor,
@@ -261,9 +274,7 @@ def _dequantize_convrot_int4(
     dtype: torch.dtype,
 ) -> torch.Tensor:
     """Unpack ConvRot INT4 codes, rescale per group, and invert Regular Hadamard rotation."""
-    codes = _unpack_int4_signed(packed, in_features)
-    scales_expanded = weight_scale.to(torch.float32).repeat_interleave(quant_group_size, dim=1)[:, :in_features]
-    w_rot = codes * scales_expanded
+    w_rot = _dequantize_convrot_int4_rotated(packed, weight_scale, in_features, quant_group_size, torch.float32)
     w_fp = apply_regular_hadamard(w_rot, convrot_groupsize) if use_convrot else w_rot
     return w_fp.to(dtype)
 
@@ -359,11 +370,12 @@ class _ConvRotInt4Function(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x_2d, packed_weight, weight_scale, bias, in_features, use_convrot, convrot_groupsize, quant_group_size):
         out_dtype = x_2d.dtype
-        w_fp = _dequantize_convrot_int4(
-            packed_weight, weight_scale, in_features, use_convrot, convrot_groupsize, quant_group_size, out_dtype
-        )
+        # Rotate input X instead of inverse-rotating the full [N, K] weight matrix:
+        # since H_G is symmetric orthogonal, X (W_rot H_G)^T == (X H_G) W_rot^T.
+        x_eff = apply_regular_hadamard(x_2d, convrot_groupsize).to(out_dtype) if use_convrot else x_2d
+        w_rot = _dequantize_convrot_int4_rotated(packed_weight, weight_scale, in_features, quant_group_size, out_dtype)
         b_arg = bias.to(out_dtype) if bias is not None else None
-        out = F.linear(x_2d, w_fp, b_arg)
+        out = F.linear(x_eff, w_rot, b_arg)
         ctx.save_for_backward(packed_weight, weight_scale)
         ctx.in_features = in_features
         ctx.use_convrot = use_convrot
@@ -376,16 +388,11 @@ class _ConvRotInt4Function(torch.autograd.Function):
     def backward(ctx, grad_output):
         packed_weight, weight_scale = ctx.saved_tensors
         grad_2d = grad_output.reshape(-1, grad_output.shape[-1])
-        w_fp = _dequantize_convrot_int4(
-            packed_weight,
-            weight_scale,
-            ctx.in_features,
-            ctx.use_convrot,
-            ctx.convrot_groupsize,
-            ctx.quant_group_size,
-            grad_2d.dtype,
+        w_rot = _dequantize_convrot_int4_rotated(
+            packed_weight, weight_scale, ctx.in_features, ctx.quant_group_size, grad_2d.dtype
         )
-        grad_x = torch.mm(grad_2d, w_fp)
+        grad_x_rot = torch.mm(grad_2d, w_rot)
+        grad_x = apply_regular_hadamard(grad_x_rot, ctx.convrot_groupsize).to(grad_2d.dtype) if ctx.use_convrot else grad_x_rot
         grad_bias = grad_2d.sum(dim=0) if (ctx.has_bias and ctx.needs_input_grad[3]) else None
         return grad_x, None, None, grad_bias, None, None, None, None
 
