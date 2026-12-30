@@ -9,6 +9,7 @@ def is_torch_npu_available():
 
 IS_CUDA_AVAILABLE = torch.cuda.is_available()
 IS_NPU_AVAILABLE = is_torch_npu_available() and torch.npu.is_available()
+IS_XPU_AVAILABLE = hasattr(torch, "xpu") and torch.xpu.is_available()
 
 if IS_NPU_AVAILABLE:
     import torch_npu
@@ -17,11 +18,13 @@ if IS_NPU_AVAILABLE:
 
 
 def get_device_type() -> str:
-    """Get device type based on current machine, currently only support CPU, CUDA, NPU."""
+    """Get device type based on current machine, supporting CUDA, NPU, XPU, and CPU."""
     if IS_CUDA_AVAILABLE:
         device = "cuda"
     elif IS_NPU_AVAILABLE:
         device = "npu"
+    elif IS_XPU_AVAILABLE:
+        device = "xpu"
     else:
         device = "cpu"
 
@@ -78,6 +81,8 @@ def get_nccl_backend() -> str:
         return "nccl"
     elif IS_NPU_AVAILABLE:
         return "hccl"
+    elif IS_XPU_AVAILABLE:
+        return "xccl"
     else:
         raise RuntimeError(f"No available distributed communication backend found on device type {get_device_type()}.")
 
@@ -102,6 +107,8 @@ def parse_device_type(device):
         # `torch.device("npu")` raises when torch_npu is not installed, so keep npu ahead of the generic parse.
         if device.startswith("npu"):
             return "npu"
+        if device.startswith("xpu"):
+            return "xpu"
         try:
             return torch.device(device).type
         except RuntimeError:
@@ -114,6 +121,8 @@ def parse_nccl_backend(device_type):
         return "nccl"
     elif device_type == "npu":
         return "hccl"
+    elif device_type == "xpu":
+        return "xccl"
     else:
         raise RuntimeError(f"No available distributed communication backend found on device type {device_type}.")
 

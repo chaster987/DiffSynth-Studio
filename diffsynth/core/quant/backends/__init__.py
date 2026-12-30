@@ -7,6 +7,7 @@ _LAZY_BACKENDS = {
     "entropack": ".entropack",
     "deep_gemm": ".deep_gemm",
     "deep_gemm_fp4": ".deep_gemm",
+    "convrot": ".convrot",
 }
 _loaded = set()
 
