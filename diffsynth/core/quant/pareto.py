@@ -27,6 +27,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from .comm_flow_probe import CommFlowProbe, decompose_parallel_orthogonal
 from .config import MixedQuantizeConfig, QuantizeConfig
 
 
@@ -66,6 +67,8 @@ class LayerOption:
     error: float
     tensor_bytes: int = 0
     header_bytes: int = 0
+    parallel_frac: float = 0.0
+    scalar_gain: float = 1.0
 
 
 @dataclass
@@ -649,6 +652,7 @@ class ParetoQuantPlanner:
         compute_device: Optional[Union[str, torch.device]] = None,
         mode: str = "auto",
         error_metric: str = "rel_l2_sq",
+        flow_probe: Optional[CommFlowProbe] = None,
         structural_prior: bool = True,
         sensitive_name_substrings: tuple[str, ...] = (
             "adaln", "mod", "embed", "final", "norm_out", "proj_out", "time_",
@@ -664,12 +668,19 @@ class ParetoQuantPlanner:
             mode: `"auto"` (use activation samples when available, else weight error),
                 `"activation"`, or `"weight"`.
             error_metric: `"rel_l2_sq"` (scale-invariant relative L2 squared), `"mse"`,
-                or `"sum_sq"` (energy-weighted squared Frobenius error).
+                `"sum_sq"` (energy-weighted squared Frobenius error), `"centered_energy"`
+                (per-token DC-centered absolute output error energy), or `"centered_orth"`
+                (per-token DC-centered orthogonal residual energy after parallel gain projection).
+            flow_probe: Optional collected `CommFlowProbe` supplying data-driven architectural
+                communication-flow weights (`attn_out` sink, deep-half `attn_kv`, `mod_io`).
         """
         if mode not in ("auto", "activation", "weight"):
             raise ValueError(f"Unsupported profile mode `{mode}`; expected 'auto', 'activation', or 'weight'.")
-        if error_metric not in ("rel_l2_sq", "mse", "sum_sq"):
-            raise ValueError(f"Unsupported error_metric `{error_metric}`; expected 'rel_l2_sq', 'mse', or 'sum_sq'.")
+        if error_metric not in ("rel_l2_sq", "mse", "sum_sq", "centered_energy", "centered_orth"):
+            raise ValueError(
+                f"Unsupported error_metric `{error_metric}`; expected 'rel_l2_sq', 'mse', "
+                "'sum_sq', 'centered_energy', or 'centered_orth'."
+            )
 
         target_layers = [
             (name, mod) for name, mod in model.named_modules() if self._is_targeted_linear(name, mod)
@@ -716,25 +727,34 @@ class ParetoQuantPlanner:
                 ref_norm_sq = float(torch.sum(w_ref * w_ref).item())
 
             lower_name = name.lower()
-            layer_mult = (
-                float(sensitive_weight)
-                if (structural_prior and any(tok in lower_name for tok in sensitive_name_substrings))
-                else 1.0
-            )
+            if flow_probe is not None and name in flow_probe.layer_stats:
+                layer_mult = flow_probe.weight_for(name, default=1.0)
+            else:
+                layer_mult = (
+                    float(sensitive_weight)
+                    if (structural_prior and any(tok in lower_name for tok in sensitive_name_substrings))
+                    else 1.0
+                )
             layer_opts: list[LayerOption] = []
             for spec in self.candidates:
                 if spec.is_fp:
                     target_dt = spec.fp_dtype or w_dtype
                     fp_copy = plain if target_dt == w_dtype else plain.to(dtype=target_dt)
                     tot_b, ten_b, hdr_b = estimate_safetensors_layer_bytes(name, fp_copy, None)
+                    p_frac = 0.0
+                    s_gain = 1.0
                     if target_dt == w_dtype:
                         err = 0.0
                     elif use_act:
                         y_cand = F.linear(x_dev.to(target_dt), fp_copy.weight, fp_copy.bias).to(torch.float32)
-                        err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric) * layer_mult
+                        err, p_frac, s_gain = _compute_option_error(y_cand, y_ref, ref_norm_sq, error_metric)
+                        err *= layer_mult
                     else:
-                        err = _compute_error(fp_copy.weight.to(torch.float32) - w_ref, ref_norm_sq, error_metric) * layer_mult
-                    layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b))
+                        err, p_frac, s_gain = _compute_option_error(
+                            fp_copy.weight.to(torch.float32), w_ref, ref_norm_sq, error_metric
+                        )
+                        err *= layer_mult
+                    layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b, p_frac, s_gain))
                     continue
 
                 qcfg = spec.quant_config
@@ -742,14 +762,18 @@ class ParetoQuantPlanner:
                 tot_b, ten_b, hdr_b = estimate_safetensors_layer_bytes(name, q_mod, qcfg)
                 if use_act:
                     y_cand = q_mod(x_dev).to(torch.float32)
-                    err = _compute_error(y_cand - y_ref, ref_norm_sq, error_metric) * layer_mult
+                    err, p_frac, s_gain = _compute_option_error(y_cand, y_ref, ref_norm_sq, error_metric)
+                    err *= layer_mult
                 else:
                     restored = qcfg.backend.dequantize_to_linear(
                         q_mod, compute_dtype=torch.float32, compute_device=dev, model_device=dev
                     )
-                    err = _compute_error(restored.weight.detach() - w_ref, ref_norm_sq, error_metric) * layer_mult
+                    err, p_frac, s_gain = _compute_option_error(
+                        restored.weight.detach(), w_ref, ref_norm_sq, error_metric
+                    )
+                    err *= layer_mult
                     del restored
-                layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b))
+                layer_opts.append(LayerOption(spec.candidate_id, tot_b, err, ten_b, hdr_b, p_frac, s_gain))
                 del q_mod
 
             profiles.append(
@@ -947,3 +971,19 @@ def _compute_error(diff: torch.Tensor, ref_norm_sq: float, error_metric: str) ->
     if error_metric == "mse":
         return err_sq / max(diff.numel(), 1)
     return err_sq
+
+
+def _compute_option_error(
+    cand: torch.Tensor,
+    ref: torch.Tensor,
+    ref_norm_sq: float,
+    error_metric: str,
+) -> tuple[float, float, float]:
+    """Return `(error, parallel_frac, scalar_gain)` for one `(layer, candidate)` pair."""
+    if error_metric in ("centered_energy", "centered_orth"):
+        decomp = decompose_parallel_orthogonal(cand, ref, centered=True)
+        n_tok = max(decomp.num_tokens, 1)
+        raw_err = decomp.orthogonal_err_sq if error_metric == "centered_orth" else decomp.total_err_sq
+        return raw_err / n_tok, decomp.parallel_frac, decomp.scalar_gain
+    err = _compute_error(cand - ref, ref_norm_sq, error_metric)
+    return err, 0.0, 1.0

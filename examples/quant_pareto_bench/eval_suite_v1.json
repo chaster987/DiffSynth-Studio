@@ -7,30 +7,35 @@
       "id": "p01_bilingual_poster",
       "seed": 42,
       "category": "typography_cn_en",
+      "roi_box": [0.15, 0.20, 0.85, 0.80],
       "prompt": "A crisp minimalist coffee shop poster on a wooden wall, clearly printed bilingual text '清晨手冲 MORNING BREW 2027' in clean modern typography, warm morning sunlight, shallow depth of field, photorealistic."
     },
     {
       "id": "p02_portrait_detail",
       "seed": 1024,
       "category": "portrait_skin_eyes",
+      "roi_box": [0.22, 0.15, 0.78, 0.75],
       "prompt": "Close-up studio portrait of a young East Asian woman wearing round wire-frame glasses, holding a ceramic teacup with both hands, natural soft window light, fine hair strands and fabric weave visible, 85mm lens."
     },
     {
       "id": "p03_architecture_geometry",
       "seed": 2027,
       "category": "fine_lines_lighting",
+      "roi_box": [0.15, 0.05, 0.85, 0.65],
       "prompt": "Interior of a sunlit botanical glass conservatory with intricate iron arches, wet stone floor reflections, lush ferns and mist beams of volumetric sunlight, ultra detailed architectural photography."
     },
     {
       "id": "p04_chinese_street",
       "seed": 314,
       "category": "cn_signage_night",
+      "roi_box": [0.18, 0.18, 0.82, 0.78],
       "prompt": "Rainy night alley in Chengdu with glowing warm lantern reflections on wet cobblestones, a clear wooden storefront sign reading '老茶馆', soft neon bokeh in the distance, cinematic film still."
     },
     {
       "id": "p05_still_life_material",
       "seed": 777,
       "category": "texture_specularity",
+      "roi_box": [0.15, 0.20, 0.85, 0.85],
       "prompt": "Still life macro photograph of a blue-and-white porcelain teapot next to a brass pocket watch and a sliced orange on dark linen cloth, crisp specular highlights and delicate crackle glaze."
     }
   ]

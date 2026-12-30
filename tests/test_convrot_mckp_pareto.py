@@ -20,15 +20,20 @@ from diffsynth.core.loader.file import load_metadata_from_safetensors
 from diffsynth.core.quant import (
     QUANT_BACKENDS,
     QUANT_METHODS,
+    CommFlowProbe,
     LayerOption,
     LayerProfile,
     MixedQuantizeConfig,
     ParetoQuantPlanner,
     QuantizeConfig,
+    apply_parallel_gain_rescue,
     backends,
     check_backend_contract,
     check_differentiable,
+    classify_dit_layer_role,
+    decompose_parallel_orthogonal,
     solve_mckp_exact,
+    verify_early_trajectory,
 )
 from diffsynth.core.quant.backends.convrot import (
     apply_regular_hadamard,
@@ -441,3 +446,105 @@ def test_pareto_planner_end_to_end_mixed_config_and_reload(tmp_path):
     restored.load_state_dict(sd, assign=True)
     with torch.no_grad():
         assert torch.equal(restored(x_eval), q_model(x_eval))
+
+
+def test_parallel_orthogonal_decomposition_and_dc_invariance():
+    torch.manual_seed(99)
+    y_ref = torch.randn(64, 128, dtype=torch.float32) + 50.0  # large DC offset
+    # Pure amplitude shrinkage + extra DC shift: orthogonal error must be ~0, gain = 1/0.8 = 1.25
+    y_shrunk = 0.8 * (y_ref - y_ref.mean(dim=0, keepdim=True)) + 120.0
+    d_pure = decompose_parallel_orthogonal(y_shrunk, y_ref, centered=True)
+    assert abs((d_pure.parallel_err_sq + d_pure.orthogonal_err_sq) - d_pure.total_err_sq) < 1e-4
+    assert d_pure.parallel_frac > 0.999
+    assert abs(d_pure.scalar_gain - 1.25) < 1e-3
+    assert d_pure.rescued_err_sq < 1e-4
+
+    # Mixed parallel + orthogonal perturbation: exact Pythagorean identity
+    noise = torch.randn_like(y_ref) * 0.3
+    y_mix = 0.85 * y_ref + noise
+    d_mix = decompose_parallel_orthogonal(y_mix, y_ref, centered=True)
+    assert abs((d_mix.parallel_err_sq + d_mix.orthogonal_err_sq) - d_mix.total_err_sq) < 1e-3
+    assert 0.0 < d_mix.parallel_frac < 1.0
+    assert d_mix.rescued_err_sq <= d_mix.total_err_sq + 1e-5
+
+
+@pytest.mark.parametrize("method", ["convrot_int8_w8a8", "convrot_int4_w4a16"])
+def test_zero_overhead_parallel_gain_rescue(method):
+    device = _active_device()
+    torch.manual_seed(2027)
+    linear = nn.Linear(256, 256, bias=True, dtype=torch.bfloat16, device=device)
+    x = torch.randn(48, 256, dtype=torch.bfloat16, device=device)
+    with torch.no_grad():
+        y_ref = linear(x).float()
+
+    q_mod = QuantizeConfig(method=method).backend.create_quantized_linear(
+        linear, compute_device=device, model_device=device
+    )
+    # Inject synthetic amplitude shrinkage to verify zero-byte scale rescue recovers it
+    with torch.no_grad():
+        q_mod.weight_scale.mul_(0.85)
+    bytes_before = _model_footprint_bytes(q_mod)
+    report = apply_parallel_gain_rescue(q_mod, x, y_ref)
+    bytes_after = _model_footprint_bytes(q_mod)
+
+    assert bytes_before == bytes_after
+    assert report.channels_adjusted > 0
+    assert report.err_after < report.err_before * 0.45
+    assert report.reduction_pct > 55.0
+
+
+def test_comm_flow_probe_and_early_x0_verifier(tmp_path):
+    device = _active_device()
+    torch.manual_seed(55)
+    assert classify_dit_layer_role("layers.25.attention.to_out.0") == "attn_out"
+    assert classify_dit_layer_role("layers.25.attention.to_k") == "attn_kv"
+    assert classify_dit_layer_role("layers.2.feed_forward.w2") == "ffn_down"
+    assert classify_dit_layer_role("t_embedder.mlp.0") == "mod_io"
+
+    model = MiniDiT(n_blocks=4, dim=256, ffn_dim=512).to(device=device, dtype=torch.bfloat16)
+    x = torch.randn(16, 256, dtype=torch.bfloat16, device=device)
+
+    probe = CommFlowProbe(record_step_traces=True)
+    probe.set_step(0)
+    stats = probe.collect(model, lambda: model(x))
+    assert len(stats) == 26  # in_proj + 4*6 + out_proj
+    assert stats["blocks.3.to_k"].flow_weight > stats["blocks.0.to_k"].flow_weight
+    assert stats["blocks.2.to_out"].flow_weight > stats["blocks.2.ffn_down"].flow_weight
+    assert len(probe.step_traces) > 0
+
+    planner = ParetoQuantPlanner(
+        candidates=[
+            "bf16",
+            QuantizeConfig(method="convrot_int8_w8a8"),
+            QuantizeConfig(method="convrot_int4_w4a16"),
+        ]
+    )
+    planner.calibrate_activations(model, lambda: model(x), max_tokens_per_layer=16)
+    planner.profile(
+        model,
+        compute_device=device,
+        mode="activation",
+        error_metric="centered_orth",
+        flow_probe=probe,
+        verbose=False,
+    )
+    prof_path = str(tmp_path / "profile_v3.json")
+    planner.save_profile(prof_path)
+    reloaded = ParetoQuantPlanner.from_profile_json(prof_path)
+    _, alloc = reloaded.allocate(budget_ratio=0.55)
+    assert alloc.is_exact
+
+    # 2-step x_hat_0 trajectory verifier must rank clean model strictly ahead of noisy model
+    init_lat = torch.randn(4, 256, dtype=torch.float32, device=device)
+    sigmas = [1.0, 0.6, 0.2]
+    ref_v = [torch.randn_like(init_lat) * 0.5, torch.randn_like(init_lat) * 0.5]
+    ref_x0 = []
+    xt = init_lat.clone()
+    for s_idx in range(2):
+        ref_x0.append(xt - sigmas[s_idx] * ref_v[s_idx])
+        xt = xt + (sigmas[s_idx + 1] - sigmas[s_idx]) * ref_v[s_idx]
+
+    clean_res = verify_early_trajectory(lambda i, _x: ref_v[i] + 0.01 * torch.ones_like(_x), init_lat, sigmas, ref_x0)
+    noisy_res = verify_early_trajectory(lambda i, _x: ref_v[i] + 0.25 * torch.randn_like(_x), init_lat, sigmas, ref_x0)
+    assert clean_res["x0_orth_err"] < noisy_res["x0_orth_err"]
+    assert clean_res["x0_mse"] < noisy_res["x0_mse"]
