@@ -1,0 +1,65 @@
+# Team Collaboration & Agent Rules (`AIHT2027 · Topic 3.3`)
+
+This guide applies to all human contributors and AI coding agents (Gemini / Antigravity / Codex) working on `chaster987/DiffSynth-Studio` (`feat/convrot-xpu-mckp-pareto`).
+
+> **Upstream PR note**: This file is for team collaboration on our competition branch only. Remove `GEMINI.md` before opening any pull request to `modelscope/DiffSynth-Studio`.
+
+## 1. Mission & Single-Line Scope
+
+- **Event**: ModelScope AIHT2027 Topic 3.3 — *Diffusion Model Compute Resource Optimization* (Apache-2.0).
+- **Unified Mainline**: **Parameter Quantization** — white-box DiT communication-flow sensitivity probing (`CommFlowProbe`) + exact MCKP Pareto mixed-precision planning (`ParetoQuantPlanner`) + cross-hardware `ConvRot` backend (NVIDIA CUDA + Intel Arc XPU) + lossless online rotation/FP8 LoRA contract.
+- **Orthogonal Synergy**: **VRAM Management** (`diffsynth/core/vram/` residency, Disk Offload, prefetch) is evaluated **strictly under fixed precision** so scheduling gains and quantization gains never contaminate each other.
+
+## 2. Team & Dual-Hardware Matrix
+
+| Member | Hardware | Primary Focus |
+| :--- | :--- | :--- |
+| `chaster987` (Captain) | **Intel Arc B390 (32GB UMA, `Xe3`)** + Colab CUDA | `CommFlowProbe` & `ParetoQuantPlanner` (`pareto.py`), `ConvRotQuantBackend` XPU/CUDA, ModelScope Studios & pre-quantized checkpoints |
+| `Qi714` | **RTX 4070 Laptop 8GB (`sm_89`, `~5.4 GiB` DiT resident red line)** | 8GB CUDA VRAM-wall benchmarks (`0.30/0.36/0.42/0.46`), `sm_89` baselines (`EntroPack-INT8` / `FP8` / `ConvRot`), lossless online LoRA contract in `diffsynth/core/quant/`, fixed-precision VRAM scheduling ablation |
+
+## 3. Git & Branch Hygiene
+
+1. **Never commit to `main`**: `main` strictly mirrors `upstream/main` (`modelscope/DiffSynth-Studio`).
+2. **Integration branch**: `feat/convrot-xpu-mckp-pareto` is our shared team branch. Always pull/rebase before pushing, and **never force-push** shared branches.
+3. **Topic branches for parallel work**: Open short-lived branches such as `feat/commflow-probe-v3`, `feat/4070-8gb-bench`, or `feat/online-lora-contract`, then merge into `feat/convrot-xpu-mckp-pareto` after tests pass.
+4. **Conventional Commits (English)**: `feat(quant): ...`, `fix(bench): ...`, `perf(quant): ...`, `docs(bench): ...`, `test(quant): ...`.
+5. **No large binaries in git**: Never commit model weights (`.safetensors`, `.bin`, `.pt`), raw `outputs/` folders, or full-res PNG dumps. Keep large artifacts in local `D:\` / shared Drive / ModelScope Hub.
+
+## 4. File Ownership & Upstream Collision Boundaries
+
+- **Do NOT modify upstream-contested files** unless explicitly agreed by both members:
+  - `diffsynth/core/quant/backends/entropack.py` (active upstream PR `#1841`)
+  - `AutoWrappedLinear.fp8_linear` in `diffsynth/core/vram/` (active upstream PR `#1917`)
+- **Primary ownership** (coordinate before editing the other member's primary files):
+  - `chaster987`: `diffsynth/core/quant/pareto.py`, `diffsynth/core/device/`
+  - `Qi714`: `examples/quant_pareto_bench/` 8GB CUDA / `MOSS-Image-SFT` benchmark extensions, fixed-precision VRAM scheduling experiments
+  - **Shared (sync before big edits)**: `diffsynth/core/quant/backends/convrot.py`, `examples/quant_pareto_bench/run_pareto_bench.py`, `tests/test_convrot_mckp_pareto.py`
+
+## 5. Clean-Room Apache-2.0 & Code Style Red Lines
+
+1. **100% Apache-2.0 clean-room**: NEVER copy pre-competition private repos, ComfyUI plugin code, or private local paths (`C:\Users\...`, `D:\...`) into this repository. Re-implement every transferred idea cleanly against native `diffsynth.core.quant` / `diffsynth.core.vram` contracts.
+2. **Follow `.agents/skills/diffsynth-style/SKILL.md`** for all `.py` files:
+   - **English-only comments and docstrings** (no Chinese characters in `.py` files).
+   - No unused imports, no absolute paths, no decorative `# ===` / `# ---` comment banners.
+   - Single-line `ModelConfig(...)` calls in scripts; single trailing newline at EOF.
+   - Never rely on `weight.dtype` / `weight.device` inside forward logic (derive compute dtype/device from input activations so Disk/CPU Offload and quantized storage stay compatible).
+3. **Mandatory verification before push**:
+   ```bash
+   pytest -q -W error tests/test_convrot_mckp_pareto.py
+   ```
+   All tests must pass with zero warnings (`-W error`). If adding new features, add matching unit tests in `tests/test_convrot_mckp_pareto.py` (or a new `tests/test_*.py`).
+
+## 6. Honest Benchmark & Attribution Protocol
+
+Every reported result in PRs, tables, or reports must follow these rules:
+
+- **Fixed seed & suite**: Use `examples/quant_pareto_bench/eval_suite_v1.json` with `rand_device="cpu"` so CUDA and XPU share identical initial noise.
+- **Separated timing**: Report `cold_load_s`, `text_encode_s`, `dit_denoise_s`, `vae_decode_s`, and `e2e_s` separately. On laptops (`RTX 4070 8GB`, `Arc B390`), use warmup + ABBA interleaved timing and log GPU temperature/power when possible.
+- **Separated memory**: Report `max_memory_allocated`, `max_memory_reserved`, `host_rss`, and `checkpoint_bytes` separately — **never sum overlapping counters**, and **never convert OOM failures into speedup multiples**.
+- **Full-image + local ROI quality**: Report full-image `PSNR / SSIM` (and `LPIPS` when installed) alongside high-frequency local ROI checks (text, eyes/hands, fine edges) and disclose any regression cases honestly.
+- **Single-variable attribution**: Never attribute UMA pagefile escape or CPU-offload avoidance to pure matrix-multiply speedup; separate compute speedup (`dit_denoise_s`) from system residency speedup (`e2e_s`).
+
+## 7. Environment Hygiene
+
+- Always use an **isolated Python virtual environment** for `DiffSynth-Studio` (`pip install -e . --no-deps` + required deps). Never mutate an existing ComfyUI or system environment.
+- On 8GB Windows CUDA laptops: set `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, keep calibration activations on CPU, release Text Encoder before DiT profiling/quantization, and target `0.30,0.36,0.42,0.46` budget ratios around the `~5.4 GiB` resident red line.
