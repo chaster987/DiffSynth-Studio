@@ -1,0 +1,329 @@
+{
+  "hardware": {
+    "device": "cuda",
+    "gpu_name": "Tesla T4",
+    "compute_capability": "sm_75",
+    "total_vram_gib": 14.56,
+    "torch_version": "2.14.1+cu130",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "turing_fp16_sdpa_patch": true,
+    "text_encoder_cached": true
+  },
+  "model": "Tongyi-MAI/Z-Image-Turbo",
+  "resolution": [
+    1024,
+    1024
+  ],
+  "steps": 8,
+  "num_prompts": 2,
+  "entropack_act_profile_s": 19.829,
+  "entropack_wt_profile_s": 20.035,
+  "cross_act_profile_s": 9.258,
+  "results": [
+    {
+      "label": "bf16_golden",
+      "median_s": 201.728,
+      "dit_denoise_median_s": 187.53,
+      "vae_decode_median_s": 14.198,
+      "per_prompt_s": [
+        201.728,
+        201.283
+      ],
+      "per_prompt_dit_s": [
+        0.0,
+        0.0
+      ],
+      "mean_psnr_db": null,
+      "mean_ssim": null,
+      "per_prompt_psnr_db": [],
+      "per_prompt_ssim": [],
+      "memory": {
+        "max_memory_allocated_gib": 13.7378,
+        "max_memory_reserved_gib": 13.9805,
+        "process_ram_gib": 5.2583
+      },
+      "kind": "golden",
+      "dit_bytes": 12309874057,
+      "dit_gib": 11.4645
+    },
+    {
+      "label": "uniform_ep_bpp4p0",
+      "median_s": 203.702,
+      "dit_denoise_median_s": 189.466,
+      "vae_decode_median_s": 14.231,
+      "per_prompt_s": [
+        203.702,
+        202.933
+      ],
+      "per_prompt_dit_s": [
+        189.466,
+        188.688
+      ],
+      "mean_psnr_db": 15.002,
+      "mean_ssim": 0.7432,
+      "per_prompt_psnr_db": [
+        12.642,
+        17.361
+      ],
+      "per_prompt_ssim": [
+        0.6787,
+        0.8076
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 4.4735,
+        "max_memory_reserved_gib": 4.7539,
+        "process_ram_gib": 1.9587
+      },
+      "experiment": "A_entropack",
+      "kind": "uniform_entropack",
+      "dit_bytes": 3097442115,
+      "dit_gib": 2.8847,
+      "quant_load_s": 103.454
+    },
+    {
+      "label": "mckp_ep_act_match_bpp4",
+      "median_s": 204.259,
+      "dit_denoise_median_s": 189.967,
+      "vae_decode_median_s": 14.274,
+      "per_prompt_s": [
+        204.259,
+        202.853
+      ],
+      "per_prompt_dit_s": [
+        189.967,
+        188.604
+      ],
+      "mean_psnr_db": 16.83,
+      "mean_ssim": 0.7608,
+      "per_prompt_psnr_db": [
+        11.11,
+        22.551
+      ],
+      "per_prompt_ssim": [
+        0.6418,
+        0.8799
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 4.4732,
+        "max_memory_reserved_gib": 4.7363,
+        "process_ram_gib": 1.9405
+      },
+      "experiment": "A_entropack",
+      "kind": "mckp_activation",
+      "budget_tag": "match_bpp4",
+      "target_dit_bytes": 3097442115,
+      "dit_bytes": 3097347425,
+      "dit_gib": 2.8846,
+      "solve_time_ms": 4.538,
+      "is_exact": true,
+      "counts_by_candidate": {
+        "bf16": 2,
+        "entropack_lossy_quant(target_bpp=6.0)": 61,
+        "entropack_lossy_quant(target_bpp=4.0)": 170,
+        "entropack_lossy_quant(target_bpp=3.0)": 43
+      },
+      "predicted_error": 0.3651793978595934,
+      "quant_load_s": 103.382
+    },
+    {
+      "label": "mckp_ep_wt_match_bpp4",
+      "median_s": 204.409,
+      "dit_denoise_median_s": 190.126,
+      "vae_decode_median_s": 14.266,
+      "per_prompt_s": [
+        204.409,
+        203.124
+      ],
+      "per_prompt_dit_s": [
+        190.126,
+        188.989
+      ],
+      "mean_psnr_db": 17.079,
+      "mean_ssim": 0.7648,
+      "per_prompt_psnr_db": [
+        12.564,
+        21.595
+      ],
+      "per_prompt_ssim": [
+        0.679,
+        0.8506
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 4.4728,
+        "max_memory_reserved_gib": 4.7539,
+        "process_ram_gib": 1.9405
+      },
+      "experiment": "A_entropack",
+      "kind": "mckp_weight_only",
+      "budget_tag": "match_bpp4",
+      "target_dit_bytes": 3097442115,
+      "dit_bytes": 3097347511,
+      "dit_gib": 2.8846,
+      "solve_time_ms": 199.312,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 5,
+        "entropack_lossy_quant(target_bpp=4.0)": 232,
+        "entropack_lossy_quant(target_bpp=6.0)": 32,
+        "entropack_lossy_quant(target_bpp=3.0)": 7
+      },
+      "predicted_error": 1.3442507946713376,
+      "quant_load_s": 109.897
+    },
+    {
+      "label": "uniform_ep_bpp6p0",
+      "median_s": 204.267,
+      "dit_denoise_median_s": 189.95,
+      "vae_decode_median_s": 14.298,
+      "per_prompt_s": [
+        204.267,
+        203.262
+      ],
+      "per_prompt_dit_s": [
+        189.95,
+        189.052
+      ],
+      "mean_psnr_db": 21.1,
+      "mean_ssim": 0.8305,
+      "per_prompt_psnr_db": [
+        13.432,
+        28.768
+      ],
+      "per_prompt_ssim": [
+        0.7137,
+        0.9473
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 5.9291,
+        "max_memory_reserved_gib": 6.082,
+        "process_ram_gib": 1.9317
+      },
+      "experiment": "A_entropack",
+      "kind": "uniform_entropack",
+      "dit_bytes": 4660316731,
+      "dit_gib": 4.3403,
+      "quant_load_s": 111.604
+    },
+    {
+      "label": "mckp_ep_act_match_bpp6",
+      "median_s": 204.256,
+      "dit_denoise_median_s": 189.94,
+      "vae_decode_median_s": 14.297,
+      "per_prompt_s": [
+        204.256,
+        203.038
+      ],
+      "per_prompt_dit_s": [
+        189.94,
+        188.761
+      ],
+      "mean_psnr_db": 25.46,
+      "mean_ssim": 0.9305,
+      "per_prompt_psnr_db": [
+        23.789,
+        27.13
+      ],
+      "per_prompt_ssim": [
+        0.928,
+        0.933
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 5.926,
+        "max_memory_reserved_gib": 6.1016,
+        "process_ram_gib": 1.9318
+      },
+      "experiment": "A_entropack",
+      "kind": "mckp_activation",
+      "budget_tag": "match_bpp6",
+      "target_dit_bytes": 4660316731,
+      "dit_bytes": 4660008043,
+      "dit_gib": 4.34,
+      "solve_time_ms": 164.429,
+      "is_exact": true,
+      "counts_by_candidate": {
+        "bf16": 21,
+        "entropack_lossy_quant(target_bpp=6.0)": 244,
+        "entropack_lossy_quant(target_bpp=4.0)": 11
+      },
+      "predicted_error": 0.03565384516907326,
+      "quant_load_s": 114.92
+    },
+    {
+      "label": "uniform_convrot_int8_w8a8",
+      "median_s": 82.72,
+      "dit_denoise_median_s": 67.338,
+      "vae_decode_median_s": 15.368,
+      "per_prompt_s": [
+        78.862,
+        82.72
+      ],
+      "per_prompt_dit_s": [
+        66.016,
+        67.338
+      ],
+      "mean_psnr_db": 25.466,
+      "mean_ssim": 0.905,
+      "per_prompt_psnr_db": [
+        19.568,
+        31.364
+      ],
+      "per_prompt_ssim": [
+        0.8364,
+        0.9736
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 7.2928,
+        "max_memory_reserved_gib": 7.6172,
+        "process_ram_gib": 2.0318
+      },
+      "experiment": "B_cross_backend",
+      "kind": "uniform_cross",
+      "dit_bytes": 6163455288,
+      "dit_gib": 5.7402,
+      "quant_load_s": 104.058
+    },
+    {
+      "label": "mckp_cross_38pct",
+      "median_s": 140.656,
+      "dit_denoise_median_s": 126.337,
+      "vae_decode_median_s": 14.307,
+      "per_prompt_s": [
+        131.289,
+        140.656
+      ],
+      "per_prompt_dit_s": [
+        117.736,
+        126.337
+      ],
+      "mean_psnr_db": 19.383,
+      "mean_ssim": 0.8092,
+      "per_prompt_psnr_db": [
+        13.796,
+        24.97
+      ],
+      "per_prompt_ssim": [
+        0.7076,
+        0.9109
+      ],
+      "memory": {
+        "max_memory_allocated_gib": 5.9072,
+        "max_memory_reserved_gib": 6.1758,
+        "process_ram_gib": 2.0184
+      },
+      "experiment": "B_cross_backend",
+      "kind": "mckp_cross_backend",
+      "budget_ratio": 0.38,
+      "dit_bytes": 4675629238,
+      "dit_gib": 4.3545,
+      "solve_time_ms": 239.732,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 5,
+        "bitsandbytes_nf4": 100,
+        "convrot_int8_w8a8": 171
+      },
+      "predicted_error": 0.14798896858559696,
+      "quant_load_s": 104.706
+    }
+  ]
+}

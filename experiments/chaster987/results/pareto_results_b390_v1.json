@@ -1,0 +1,388 @@
+{
+  "hardware": {
+    "device": "xpu",
+    "torch_version": "2.16.0+xpu",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "gpu_name": "Intel(R) Arc(TM) B390 GPU",
+    "total_vram_gib": 25.36
+  },
+  "model": "Tongyi-MAI/Z-Image-Turbo",
+  "resolution": [
+    1024,
+    1024
+  ],
+  "steps": 8,
+  "num_prompts": 2,
+  "activation_profile_s": 69.94,
+  "results": [
+    {
+      "label": "bf16_golden",
+      "median_s": 105.177,
+      "p90_s": 105.177,
+      "per_prompt_s": [
+        105.177,
+        104.863
+      ],
+      "mean_psnr_db": null,
+      "mean_ssim": null,
+      "per_prompt_psnr_db": [],
+      "per_prompt_ssim": [],
+      "memory": {
+        "xpu_max_allocated_gib": 19.1991,
+        "xpu_max_reserved_gib": 19.2852,
+        "process_peak_ram_gib": 15.7649
+      },
+      "cold_load_s": 76.729,
+      "bf16_offload": false,
+      "dit_gib": 11.4645
+    },
+    {
+      "label": "uniform_convrot_int8_w8a8",
+      "median_s": 69.451,
+      "p90_s": 69.451,
+      "per_prompt_s": [
+        69.451,
+        61.961
+      ],
+      "mean_psnr_db": 24.814,
+      "mean_ssim": 0.9557,
+      "per_prompt_psnr_db": [
+        18.097,
+        31.532
+      ],
+      "per_prompt_ssim": [
+        0.9157,
+        0.9957
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 13.492,
+        "xpu_max_reserved_gib": 13.6445,
+        "process_peak_ram_gib": 19.7329
+      },
+      "kind": "uniform",
+      "dit_bytes": 6163455288,
+      "dit_gib": 5.7402,
+      "quant_load_s": 64.168
+    },
+    {
+      "label": "uniform_convrot_int4_w4a16",
+      "median_s": 186.346,
+      "p90_s": 186.346,
+      "per_prompt_s": [
+        186.346,
+        179.676
+      ],
+      "mean_psnr_db": 15.407,
+      "mean_ssim": 0.7454,
+      "per_prompt_psnr_db": [
+        10.884,
+        19.931
+      ],
+      "per_prompt_ssim": [
+        0.5525,
+        0.9383
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 10.9644,
+        "xpu_max_reserved_gib": 11.0527,
+        "process_peak_ram_gib": 19.7329
+      },
+      "kind": "uniform",
+      "dit_bytes": 3463726928,
+      "dit_gib": 3.2258,
+      "quant_load_s": 69.985
+    },
+    {
+      "label": "mckp_act_38pct",
+      "median_s": 118.04,
+      "p90_s": 118.04,
+      "per_prompt_s": [
+        117.224,
+        118.04
+      ],
+      "mean_psnr_db": 14.678,
+      "mean_ssim": 0.7708,
+      "per_prompt_psnr_db": [
+        11.927,
+        17.43
+      ],
+      "per_prompt_ssim": [
+        0.6452,
+        0.8963
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 12.0926,
+        "xpu_max_reserved_gib": 12.1758,
+        "process_peak_ram_gib": 19.9203
+      },
+      "kind": "mckp_activation",
+      "budget_ratio": 0.38,
+      "dit_bytes": 4677587405,
+      "dit_gib": 4.3563,
+      "solve_time_ms": 118.348,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 2,
+        "convrot_int8_w8a8": 154,
+        "convrot_int4_w4a16": 120
+      },
+      "predicted_error": 0.22644699244603114,
+      "quant_load_s": 49.769
+    },
+    {
+      "label": "mckp_wt_38pct",
+      "median_s": 124.079,
+      "p90_s": 124.079,
+      "per_prompt_s": [
+        117.812,
+        124.079
+      ],
+      "mean_psnr_db": 17.906,
+      "mean_ssim": 0.7959,
+      "per_prompt_psnr_db": [
+        11.535,
+        24.278
+      ],
+      "per_prompt_ssim": [
+        0.6141,
+        0.9778
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 12.0908,
+        "xpu_max_reserved_gib": 12.209,
+        "process_peak_ram_gib": 19.9203
+      },
+      "kind": "mckp_weight_only",
+      "budget_ratio": 0.38,
+      "dit_bytes": 4677555665,
+      "dit_gib": 4.3563,
+      "solve_time_ms": 157.98,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 8,
+        "convrot_int8_w8a8": 181,
+        "convrot_int4_w4a16": 87
+      },
+      "predicted_error": 1.0184437965135533,
+      "quant_load_s": 45.665
+    },
+    {
+      "label": "mckp_act_48pct",
+      "median_s": 44.387,
+      "p90_s": 44.387,
+      "per_prompt_s": [
+        44.387,
+        43.981
+      ],
+      "mean_psnr_db": 20.985,
+      "mean_ssim": 0.9189,
+      "per_prompt_psnr_db": [
+        15.607,
+        26.363
+      ],
+      "per_prompt_ssim": [
+        0.8518,
+        0.9859
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 13.2546,
+        "xpu_max_reserved_gib": 13.375,
+        "process_peak_ram_gib": 19.9203
+      },
+      "kind": "mckp_activation",
+      "budget_ratio": 0.48,
+      "dit_bytes": 5908147940,
+      "dit_gib": 5.5024,
+      "solve_time_ms": 156.87,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 4,
+        "convrot_int8_w8a8": 249,
+        "convrot_int4_w4a16": 23
+      },
+      "predicted_error": 0.02706252821057484,
+      "quant_load_s": 56.644
+    },
+    {
+      "label": "mckp_wt_48pct",
+      "median_s": 47.486,
+      "p90_s": 47.486,
+      "per_prompt_s": [
+        45.783,
+        47.486
+      ],
+      "mean_psnr_db": 20.027,
+      "mean_ssim": 0.9093,
+      "per_prompt_psnr_db": [
+        15.163,
+        24.892
+      ],
+      "per_prompt_ssim": [
+        0.8379,
+        0.9807
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 13.2533,
+        "xpu_max_reserved_gib": 13.3789,
+        "process_peak_ram_gib": 20.9284
+      },
+      "kind": "mckp_weight_only",
+      "budget_ratio": 0.48,
+      "dit_bytes": 5907062354,
+      "dit_gib": 5.5014,
+      "solve_time_ms": 142.488,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 5,
+        "convrot_int8_w8a8": 256,
+        "convrot_int4_w4a16": 15
+      },
+      "predicted_error": 0.1920349509749033,
+      "quant_load_s": 50.28
+    },
+    {
+      "label": "mckp_act_58pct",
+      "median_s": 33.474,
+      "p90_s": 33.474,
+      "per_prompt_s": [
+        32.753,
+        33.474
+      ],
+      "mean_psnr_db": 26.292,
+      "mean_ssim": 0.9826,
+      "per_prompt_psnr_db": [
+        22.726,
+        29.858
+      ],
+      "per_prompt_ssim": [
+        0.9715,
+        0.9937
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 14.3903,
+        "xpu_max_reserved_gib": 14.5742,
+        "process_peak_ram_gib": 20.9425
+      },
+      "kind": "mckp_activation",
+      "budget_ratio": 0.58,
+      "dit_bytes": 7139622499,
+      "dit_gib": 6.6493,
+      "solve_time_ms": 132.579,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 79,
+        "convrot_int8_w8a8": 197
+      },
+      "predicted_error": 0.00871686877535451,
+      "quant_load_s": 45.934
+    },
+    {
+      "label": "mckp_wt_58pct",
+      "median_s": 35.796,
+      "p90_s": 35.796,
+      "per_prompt_s": [
+        34.791,
+        35.796
+      ],
+      "mean_psnr_db": 26.743,
+      "mean_ssim": 0.9851,
+      "per_prompt_psnr_db": [
+        23.552,
+        29.935
+      ],
+      "per_prompt_ssim": [
+        0.9763,
+        0.9938
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 14.3742,
+        "xpu_max_reserved_gib": 14.5859,
+        "process_peak_ram_gib": 20.9813
+      },
+      "kind": "mckp_weight_only",
+      "budget_ratio": 0.58,
+      "dit_bytes": 7138709222,
+      "dit_gib": 6.6484,
+      "solve_time_ms": 121.857,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 95,
+        "convrot_int8_w8a8": 181
+      },
+      "predicted_error": 0.013850515376543556,
+      "quant_load_s": 45.957
+    },
+    {
+      "label": "mckp_act_72pct",
+      "median_s": 43.278,
+      "p90_s": 43.278,
+      "per_prompt_s": [
+        43.278,
+        41.737
+      ],
+      "mean_psnr_db": 26.98,
+      "mean_ssim": 0.9714,
+      "per_prompt_psnr_db": [
+        19.911,
+        34.05
+      ],
+      "per_prompt_ssim": [
+        0.9452,
+        0.9976
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 16.0226,
+        "xpu_max_reserved_gib": 16.2598,
+        "process_peak_ram_gib": 21.8352
+      },
+      "kind": "mckp_activation",
+      "budget_ratio": 0.72,
+      "dit_bytes": 8863093477,
+      "dit_gib": 8.2544,
+      "solve_time_ms": 10.646,
+      "is_exact": true,
+      "counts_by_candidate": {
+        "bf16": 153,
+        "convrot_int8_w8a8": 123
+      },
+      "predicted_error": 0.003869669940883939,
+      "quant_load_s": 48.663
+    },
+    {
+      "label": "mckp_wt_72pct",
+      "median_s": 39.475,
+      "p90_s": 39.475,
+      "per_prompt_s": [
+        38.371,
+        39.475
+      ],
+      "mean_psnr_db": 25.574,
+      "mean_ssim": 0.9692,
+      "per_prompt_psnr_db": [
+        19.731,
+        31.417
+      ],
+      "per_prompt_ssim": [
+        0.9429,
+        0.9956
+      ],
+      "memory": {
+        "xpu_max_allocated_gib": 15.988,
+        "xpu_max_reserved_gib": 16.2715,
+        "process_peak_ram_gib": 21.8352
+      },
+      "kind": "mckp_weight_only",
+      "budget_ratio": 0.72,
+      "dit_bytes": 8852649846,
+      "dit_gib": 8.2447,
+      "solve_time_ms": 119.406,
+      "is_exact": false,
+      "counts_by_candidate": {
+        "bf16": 188,
+        "convrot_int8_w8a8": 88
+      },
+      "predicted_error": 0.006765537391528664,
+      "quant_load_s": 40.255
+    }
+  ]
+}

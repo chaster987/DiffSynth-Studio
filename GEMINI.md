@@ -2,7 +2,7 @@
 
 This guide applies to all human contributors and AI coding agents (Gemini / Antigravity / Codex) working on `chaster987/DiffSynth-Studio` (`feat/convrot-xpu-mckp-pareto`).
 
-> **Upstream PR note**: This file is for team collaboration on our competition branch only. Remove `GEMINI.md` before opening any pull request to `modelscope/DiffSynth-Studio`.
+> **Upstream PR note**: `GEMINI.md` and `experiments/` are for team collaboration on our competition branch only. Remove them before opening any pull request to `modelscope/DiffSynth-Studio`.
 
 ## 1. Mission & Single-Line Scope
 
@@ -17,23 +17,34 @@ This guide applies to all human contributors and AI coding agents (Gemini / Anti
 | `chaster987` (Captain) | **Intel Arc B390 (32GB UMA, `Xe3`)** + Colab CUDA | `CommFlowProbe` & `ParetoQuantPlanner` (`pareto.py`), `ConvRotQuantBackend` XPU/CUDA, ModelScope Studios & pre-quantized checkpoints |
 | `Qi714` | **RTX 4070 Laptop 8GB (`sm_89`, `~5.4 GiB` DiT resident red line)** | 8GB CUDA VRAM-wall benchmarks (`0.30/0.36/0.42/0.46`), `sm_89` baselines (`EntroPack-INT8` / `FP8` / `ConvRot`), lossless online LoRA contract in `diffsynth/core/quant/`, fixed-precision VRAM scheduling ablation |
 
-## 3. Git & Branch Hygiene
+## 3. Two-Zone Isolation & Git Hygiene (Zero Cross-Pollution)
 
-1. **Never commit to `main`**: `main` strictly mirrors `upstream/main` (`modelscope/DiffSynth-Studio`).
-2. **Integration branch**: `feat/convrot-xpu-mckp-pareto` is our shared team branch. Always pull/rebase before pushing, and **never force-push** shared branches.
-3. **Topic branches for parallel work**: Open short-lived branches such as `feat/commflow-probe-v3`, `feat/4070-8gb-bench`, or `feat/online-lora-contract`, then merge into `feat/convrot-xpu-mckp-pareto` after tests pass.
-4. **Conventional Commits (English)**: `feat(quant): ...`, `fix(bench): ...`, `perf(quant): ...`, `docs(bench): ...`, `test(quant): ...`.
-5. **No large binaries in git**: Never commit model weights (`.safetensors`, `.bin`, `.pt`), raw `outputs/` folders, or full-res PNG dumps. Keep large artifacts in local `D:\` / shared Drive / ModelScope Hub.
+We use **strict personal sandbox zones + one shared stable integration branch** so both members (and their Gemini agents) can experiment freely without breaking each other's work:
 
-## 4. File Ownership & Upstream Collision Boundaries
+### Branch Tiers
+1. **`main`** — Read-only mirror of `upstream/main` (`modelscope/DiffSynth-Studio`). Never commit directly.
+2. **`feat/convrot-xpu-mckp-pareto`** — **Shared Stable Integration Trunk**. Only merge verified, warning-free (`pytest -q -W error`) changes here; **never force-push** or push half-baked experiments directly to this branch.
+3. **Personal Sandbox Branches (experiment freely here!)**:
+   - `dev/chaster987/<topic>` (e.g. `dev/chaster987/commflow-probe-v3`) — `chaster987`'s zone.
+   - `dev/qi714/<topic>` (e.g. `dev/qi714/4070-8gb-bench`) — `Qi714`'s zone.
+   - Sync from `feat/convrot-xpu-mckp-pareto` whenever you want the other side's stable updates; promote your finished work back to `feat/convrot-xpu-mckp-pareto` via PR or clean merge.
+
+### Directory Zones
+- `experiments/chaster987/` — `chaster987`'s private scratch/experiment scripts, lightweight JSON summaries, and notes.
+- `experiments/qi714/` — `Qi714`'s private scratch/experiment scripts, 8GB 4070 summaries, and notes.
+- `experiments/shared/` — Cross-team alignment notes and merged dual-hardware comparison tables.
+- **Zone Rule**: **Read each other's zone freely for inspiration & alignment, but NEVER edit or delete files inside the other member's `dev/<name>/*` branch or `experiments/<name>/` directory.**
+- **No large binaries in git**: Never commit model weights (`.safetensors`, `.bin`, `.pt`), raw `outputs/` folders, or full-res PNG dumps in any branch or zone. Use Conventional Commits (`feat(quant): ...`, `exp(qi714): ...`, `exp(chaster987): ...`).
+
+## 4. Core File Ownership & Upstream Collision Boundaries
 
 - **Do NOT modify upstream-contested files** unless explicitly agreed by both members:
   - `diffsynth/core/quant/backends/entropack.py` (active upstream PR `#1841`)
   - `AutoWrappedLinear.fp8_linear` in `diffsynth/core/vram/` (active upstream PR `#1917`)
-- **Primary ownership** (coordinate before editing the other member's primary files):
-  - `chaster987`: `diffsynth/core/quant/pareto.py`, `diffsynth/core/device/`
-  - `Qi714`: `examples/quant_pareto_bench/` 8GB CUDA / `MOSS-Image-SFT` benchmark extensions, fixed-precision VRAM scheduling experiments
-  - **Shared (sync before big edits)**: `diffsynth/core/quant/backends/convrot.py`, `examples/quant_pareto_bench/run_pareto_bench.py`, `tests/test_convrot_mckp_pareto.py`
+- **When promoting code into `feat/convrot-xpu-mckp-pareto`** (coordinate before touching shared core files):
+  - `chaster987` primary: `diffsynth/core/quant/pareto.py`, `diffsynth/core/device/`
+  - `Qi714` primary: 8GB CUDA / `MOSS-Image-SFT` benchmark extensions, fixed-precision VRAM scheduling experiments
+  - **Shared (sync via PR/note before merging to trunk)**: `diffsynth/core/quant/backends/convrot.py`, `examples/quant_pareto_bench/`, `tests/test_convrot_mckp_pareto.py`
 
 ## 5. Clean-Room Apache-2.0 & Code Style Red Lines
 
