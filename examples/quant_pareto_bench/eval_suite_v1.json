@@ -1,0 +1,37 @@
+{
+  "suite_version": "v1.0",
+  "project": "AIHT2027 Topic 3.3 - Cross-Hardware ConvRot + Exact MCKP Pareto Mixed Quantization",
+  "upstream_base_commit": "6bca572",
+  "prompts": [
+    {
+      "id": "p01_bilingual_poster",
+      "seed": 42,
+      "category": "typography_cn_en",
+      "prompt": "A crisp minimalist coffee shop poster on a wooden wall, clearly printed bilingual text '清晨手冲 MORNING BREW 2027' in clean modern typography, warm morning sunlight, shallow depth of field, photorealistic."
+    },
+    {
+      "id": "p02_portrait_detail",
+      "seed": 1024,
+      "category": "portrait_skin_eyes",
+      "prompt": "Close-up studio portrait of a young East Asian woman wearing round wire-frame glasses, holding a ceramic teacup with both hands, natural soft window light, fine hair strands and fabric weave visible, 85mm lens."
+    },
+    {
+      "id": "p03_architecture_geometry",
+      "seed": 2027,
+      "category": "fine_lines_lighting",
+      "prompt": "Interior of a sunlit botanical glass conservatory with intricate iron arches, wet stone floor reflections, lush ferns and mist beams of volumetric sunlight, ultra detailed architectural photography."
+    },
+    {
+      "id": "p04_chinese_street",
+      "seed": 314,
+      "category": "cn_signage_night",
+      "prompt": "Rainy night alley in Chengdu with glowing warm lantern reflections on wet cobblestones, a clear wooden storefront sign reading '老茶馆', soft neon bokeh in the distance, cinematic film still."
+    },
+    {
+      "id": "p05_still_life_material",
+      "seed": 777,
+      "category": "texture_specularity",
+      "prompt": "Still life macro photograph of a blue-and-white porcelain teapot next to a brass pocket watch and a sliced orange on dark linen cloth, crisp specular highlights and delicate crackle glaze."
+    }
+  ]
+}
