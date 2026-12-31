@@ -497,6 +497,8 @@ def test_comm_flow_probe_and_early_x0_verifier(tmp_path):
     device = _active_device()
     torch.manual_seed(55)
     assert classify_dit_layer_role("layers.25.attention.to_out.0") == "attn_out"
+    assert classify_dit_layer_role("blocks.12.self_attn.o") == "attn_out"
+    assert classify_dit_layer_role("blocks.12.cross_attn.v") == "attn_kv"
     assert classify_dit_layer_role("layers.25.attention.to_k") == "attn_kv"
     assert classify_dit_layer_role("layers.2.feed_forward.w2") == "ffn_down"
     assert classify_dit_layer_role("t_embedder.mlp.0") == "mod_io"
@@ -524,7 +526,7 @@ def test_comm_flow_probe_and_early_x0_verifier(tmp_path):
         model,
         compute_device=device,
         mode="activation",
-        error_metric="centered_orth",
+        error_metric="centered_rel_l2_sq",
         flow_probe=probe,
         verbose=False,
     )

@@ -70,11 +70,11 @@ def classify_dit_layer_role(layer_name: str) -> str:
     low = layer_name.lower()
     if any(tok in low for tok in ("adaln", "mod", "embed", "final", "norm_out", "time_", "t_embed", "x_embed", "cap_embed")):
         return "mod_io"
-    if any(tok in low for tok in (".wo", "to_out", "o_proj", "attn.out", "attn.proj", "out_proj")):
+    if any(tok in low for tok in (".wo", "to_out", "o_proj", "attn.out", "attn.proj", "out_proj", "attn.o")):
         return "attn_out"
-    if any(tok in low for tok in (".wk", ".wv", "to_k", "to_v", "k_proj", "v_proj", "add_k_proj", "add_v_proj")):
+    if any(tok in low for tok in (".wk", ".wv", "to_k", "to_v", "k_proj", "v_proj", "add_k_proj", "add_v_proj", "attn.k", "attn.v")):
         return "attn_kv"
-    if any(tok in low for tok in (".wq", "to_q", "q_proj", "add_q_proj")):
+    if any(tok in low for tok in (".wq", "to_q", "q_proj", "add_q_proj", "attn.q")):
         return "attn_q"
     if "qkv" in low:
         return "attn_qkv"

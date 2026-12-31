@@ -676,10 +676,10 @@ class ParetoQuantPlanner:
         """
         if mode not in ("auto", "activation", "weight"):
             raise ValueError(f"Unsupported profile mode `{mode}`; expected 'auto', 'activation', or 'weight'.")
-        if error_metric not in ("rel_l2_sq", "mse", "sum_sq", "centered_energy", "centered_orth"):
+        if error_metric not in ("rel_l2_sq", "centered_rel_l2_sq", "mse", "sum_sq", "centered_energy", "centered_orth"):
             raise ValueError(
-                f"Unsupported error_metric `{error_metric}`; expected 'rel_l2_sq', 'mse', "
-                "'sum_sq', 'centered_energy', or 'centered_orth'."
+                f"Unsupported error_metric `{error_metric}`; expected 'rel_l2_sq', 'centered_rel_l2_sq', "
+                "'mse', 'sum_sq', 'centered_energy', or 'centered_orth'."
             )
 
         target_layers = [
@@ -980,9 +980,11 @@ def _compute_option_error(
     error_metric: str,
 ) -> tuple[float, float, float]:
     """Return `(error, parallel_frac, scalar_gain)` for one `(layer, candidate)` pair."""
-    if error_metric in ("centered_energy", "centered_orth"):
+    if error_metric in ("centered_energy", "centered_orth", "centered_rel_l2_sq"):
         decomp = decompose_parallel_orthogonal(cand, ref, centered=True)
         n_tok = max(decomp.num_tokens, 1)
+        if error_metric == "centered_rel_l2_sq":
+            return decomp.total_err_sq / max(decomp.ref_energy_sq, 1e-12), decomp.parallel_frac, decomp.scalar_gain
         raw_err = decomp.orthogonal_err_sq if error_metric == "centered_orth" else decomp.total_err_sq
         return raw_err / n_tok, decomp.parallel_frac, decomp.scalar_gain
     err = _compute_error(cand - ref, ref_norm_sq, error_metric)
